@@ -1,0 +1,32 @@
+services:
+  chatbot-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: chatbot
+      POSTGRES_USER: chatbot
+      POSTGRES_PASSWORD: ${CHATBOT_DB_PASSWORD:?Set CHATBOT_DB_PASSWORD in .env}
+    ports:
+      - "${CHATBOT_DB_PORT:-5433}:5432"
+    volumes:
+      - chatbot_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chatbot -d chatbot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://chatbot:${CHATBOT_DB_PASSWORD}@chatbot-db:5432/chatbot
+      APP_DATA_DATABASE_URL: ${APP_DATA_DATABASE_URL_DOCKER:-postgresql+asyncpg://readonly_app:replace-me@host.docker.internal:5432/your_app_database}
+    ports:
+      - "${API_PORT:-9898}:8000"
+    depends_on:
+      chatbot-db:
+        condition: service_healthy
+
+volumes:
+  chatbot_postgres_data:
